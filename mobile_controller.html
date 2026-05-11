@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SO-100 Control Center</title>
+    <style>
+        :root {
+            --bg: #050505;
+            --panel: rgba(20, 20, 25, 0.8);
+            --accent: #00f2ff;
+            --accent-glow: rgba(0, 242, 255, 0.3);
+            --purple: #7000ff;
+            --danger: #ff0055;
+            --text: #ffffff;
+            --text-dim: #888888;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            width: 100%;
+            padding: 20px;
+            text-align: center;
+            background: linear-gradient(180deg, rgba(0, 242, 255, 0.1) 0%, transparent 100%);
+            border-bottom: 1px solid rgba(0, 242, 255, 0.2);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, var(--accent), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            width: 90%;
+            max-width: 500px;
+            margin: 15px 0;
+            padding: 10px 20px;
+            background: var(--panel);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .status-item {
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--danger);
+            box-shadow: 0 0 10px var(--danger);
+        }
+
+        .dot.connected {
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent);
+        }
+
+        .controls-container {
+            width: 90%;
+            max-width: 500px;
+            display: grid;
+            gap: 15px;
+            padding-bottom: 100px;
+        }
+
+        .joint-card {
+            background: var(--panel);
+            padding: 15px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: transform 0.2s;
+        }
+
+        .joint-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .joint-name {
+            font-weight: 600;
+            color: var(--accent);
+            font-size: 0.9rem;
+        }
+
+        .joint-value {
+            font-family: monospace;
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+
+        input[type=range] {
+            width: 100%;
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px;
+            height: 24px;
+            background: var(--text);
+            border: 3px solid var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .actions {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            padding: 20px;
+            background: linear-gradient(0deg, var(--bg) 50%, transparent 100%);
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        button {
+            padding: 12px 25px;
+            border-radius: 12px;
+            border: none;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-home {
+            background: var(--panel);
+            color: var(--text);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-stop {
+            background: var(--danger);
+            color: white;
+            box-shadow: 0 0 20px rgba(255, 0, 85, 0.4);
+            flex-grow: 1;
+            max-width: 250px;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .ip-config {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            margin-bottom: 5px;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        /* Responsive adjustments */
+        @media (max-height: 700px) {
+            .joint-card {
+                padding: 10px;
+            }
+
+            .joint-header {
+                margin-bottom: 8px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>SO-100 Control</h1>
+    </header>
+
+    <div class="status-bar">
+        <div class="status-item">
+            <div id="conn-dot" class="dot"></div>
+            <span id="conn-text">Déconnecté</span>
+        </div>
+        <div class="ip-config" onclick="askIP()">Config IP</div>
+    </div>
+
+    <div class="controls-container">
+        <!-- Joint 1 -->
+        <div class="joint-card">
+            <div class="joint-header">
+                <span class="joint-name">JOINT 1 (Base)</span>
+                <span id="v0" class="joint-value">0.00 rad</span>
+            </div>
+            <input type="range" id="j0" min="-3.1415" max="3.1415" step="0.01" value="0">
+        </div>
+
+        <!-- Joint 2 -->
+        <div class="joint-card">
+            <div class="joint-header">
+                <span class="joint-name">JOINT 2 (Shoulder)</span>
+                <span id="v1" class="joint-value">0.00 rad</span>
+            </div>
+            <input type="range" id="j1" min="-3.1415" max="3.1415" step="0.01" value="0">
+        </div>
+
+        <!-- Joint 3 -->
+        <div class="joint-card">
+            <div class="joint-header">
+                <span class="joint-name">JOINT 3 (Elbow)</span>
+                <span id="v2" class="joint-value">0.00 rad</span>
+            </div>
+            <input type="range" id="j2" min="-3.1415" max="3.1415" step="0.01" value="0">
+        </div>
+
+        <!-- Joint 4 -->
+        <div class="joint-card">
+            <div class="joint-header">
+                <span class="joint-name">JOINT 4 (Wrist Pitch)</span>
+                <span id="v3" class="joint-value">0.00 rad</span>
+            </div>
+            <input type="range" id="j3" min="-3.1415" max="3.1415" step="0.01" value="0">
+        </div>
+
+        <!-- Joint 5 -->
+        <div class="joint-card">
+            <div class="joint-header">
+                <span class="joint-name">JOINT 5 (Wrist Roll)</span>
+                <span id="v4" class="joint-value">0.00 rad</span>
+            </div>
+            <input type="range" id="j4" min="-3.1415" max="3.1415" step="0.01" value="0">
+        </div>
+
+        <!-- Joint 6 -->
+        <div class="joint-card">
+            <div class="joint-header">
+                <span class="joint-name">JOINT 6 (Gripper)</span>
+                <span id="v5" class="joint-value">0.00 rad</span>
+            </div>
+            <input type="range" id="j5" min="-3.1415" max="3.1415" step="0.01" value="0">
+        </div>
+    </div>
+
+    <div class="actions">
+        <button class="btn-home" onclick="goHome()">HOME</button>
+        <button class="btn-stop" id="stopBtn" onclick="emergencyStop()">LIBÉRER MOTEURS</button>
+    </div>
+
+    <script>
+        let socket = null;
+        let espIP = localStorage.getItem('espIP') || '192.168.4.1';
+        let lastSent = 0;
+
+        function askIP() {
+            let ip = prompt("Entrez l'adresse IP de l'ESP32 :", espIP);
+            if (ip) {
+                espIP = ip;
+                localStorage.setItem('espIP', espIP);
+                connect();
+            }
+        }
+
+        function connect() {
+            if (socket) socket.close();
+
+            document.getElementById('conn-text').innerText = "Connexion...";
+            socket = new WebSocket(`ws://${espIP}:81`);
+
+            socket.onopen = () => {
+                document.getElementById('conn-dot').classList.add('connected');
+                document.getElementById('conn-text').innerText = "Connecté";
+            };
+
+            socket.onclose = () => {
+                document.getElementById('conn-dot').classList.remove('connected');
+                document.getElementById('conn-text').innerText = "Déconnecté";
+                setTimeout(connect, 3000);
+            };
+
+            socket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.joints) {
+                    // Update feedback UI if not dragging
+                    data.joints.forEach((val, i) => {
+                        document.getElementById(`v${i}`).innerText = val.toFixed(2) + " rad";
+                    });
+                }
+            };
+        }
+
+        function sendCommands() {
+            if (!socket || socket.readyState !== WebSocket.OPEN) return;
+
+            const now = Date.now();
+            if (now - lastSent < 50) return; // Limit to 20Hz for stability
+
+            const targets = [];
+            for (let i = 0; i < 6; i++) {
+                targets.push(parseFloat(document.getElementById(`j${i}`).value));
+            }
+
+            socket.send(JSON.stringify({ type: 'move', targets }));
+            lastSent = now;
+        }
+
+        function goHome() {
+            for (let i = 0; i < 6; i++) {
+                document.getElementById(`j${i}`).value = 0;
+            }
+            sendCommands();
+        }
+
+        function emergencyStop() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type: 'stop' }));
+            }
+        }
+
+        // Add event listeners to sliders
+        for (let i = 0; i < 6; i++) {
+            const slider = document.getElementById(`j${i}`);
+            slider.addEventListener('input', () => {
+                document.getElementById(`v${i}`).innerText = parseFloat(slider.value).toFixed(2) + " rad";
+                sendCommands();
+            });
+        }
+
+        // Start connection
+        connect();
+    </script>
+</body>
+
+</html>
